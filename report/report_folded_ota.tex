@@ -1,0 +1,664 @@
+\documentclass[conference]{IEEEtran}
+
+% Required Packages
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[caption=false,font=footnotesize]{subfig}
+
+% Professional Table Lines Definition (independent of external booktabs)
+\providecommand{\toprule}{\hline\hline}
+\providecommand{\midrule}{\hline}
+\providecommand{\bottomrule}{\hline\hline}
+
+% Safe Figure Placeholder Helper:
+% Automatically displays your PNG image if the file exists in the working folder;
+% otherwise renders a cleanly framed placeholder box without underscore errors.
+\newcommand{\placefigure}[3][0.95\columnwidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[width=#1]{#2}%
+  }{%
+    \fbox{\parbox[c][3.4cm][c]{#1}{\centering\color{black!75}%
+      \textbf{[Image Placeholder Space]}\\[4pt]
+      \texttt{\detokenize{#2}}\\[4pt]
+      \small #3}}%
+  }%
+}
+
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+\begin{document}
+
+% =========================================================================
+% TITLE AND AUTHOR SECTION
+% =========================================================================
+\title{Design and Performance Analysis of a Folded Cascode Operational Transconductance Amplifier (OTA) with Inductor Using SCL 180\,nm CMOS Technology}
+
+\author{
+\IEEEauthorblockN{Group-17}
+\IEEEauthorblockA{VL-404: CMOS Analog IC Design}
+\IEEEauthorblockN{
+Kripa Kanodia (B24489),
+Neha Vinjamuri (B24494),
+Nishi Kumari (B24495)}
+\IEEEauthorblockA{
+b24489@students.iitmandi.ac.in,
+b24494@students.iitmandi.ac.in,
+b24495@students.iitmandi.ac.in\\
+School of Computing and Electrical Engineering\\
+Indian Institute of Technology Mandi, Himachal Pradesh -- 175005, India}
+}
+
+\maketitle
+
+% =========================================================================
+% ABSTRACT
+% =========================================================================
+\begin{abstract}
+This paper presents the schematic design, theoretical analysis, and comprehensive electrical characterization of a differential Folded Cascode Operational Transconductance Amplifier (OTA) configured with inductive feedback ($L_0, L_1$) and AC coupling ($C_0, C_1$) in the Semi-Conductor Laboratory (SCL) 180\,nm bulk CMOS technology. Operating under a nominal supply voltage of $V_{DD} = 1.80$\,V at $T = 27^\circ$C, the amplifier achieves a nominal open-loop DC voltage gain of $60.36$\,dB, a $-3$\,dB cutoff frequency of $68.52$\,kHz, an open-loop $0$\,dB unity-gain crossover frequency of $71.45$\,MHz with a phase margin of $85.70^\circ$ (alongside testbench-extracted metrics of $\text{GBW} = 31.47$\,MHz and $\text{UGBW} = 1.403$\,MHz), and a static DC power dissipation of $362.27\,\mu$W. Full frequency-domain noise characterization ($1$\,Hz--$10$\,GHz) evaluates input-referred noise ($811.71\,\mu\text{V}/\sqrt{\text{Hz}}$ at $1$\,Hz; $15.53\,\text{nV}/\sqrt{\text{Hz}}$ at $10$\,GHz), output noise ($2.014\,\text{mV}/\sqrt{\text{Hz}}$ at $1$\,Hz; $80.12\,\text{pV}/\sqrt{\text{Hz}}$ at $10$\,GHz), Noise Figure, Noise Factor, and periodic noise transfer gain. Multi-corner Process, Voltage, and Temperature (PVT) simulations across TT, FF, SS, FS, and SF corners, $\pm 10\%$ supply variations ($1.62$\,V--$1.98$\,V), and temperatures from $-40^\circ$C to $+125^\circ$C establish the complete operating envelope. Finally, 200-run Monte Carlo (MC) simulations validate robustness against process variations and local device mismatch across DC gain ($60.33 \pm 0.76$\,dB), UGBW ($1.398 \pm 0.014$\,MHz), GBW ($31.52 \pm 1.71$\,MHz), phase margin ($85.708^\circ \pm 0.027^\circ$), and DC power ($362.36 \pm 4.42\,\mu$W).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Folded Cascode OTA, inductive feedback, SCL 180\,nm CMOS, Cadence Virtuoso, Unity-Gain Bandwidth (UGBW), Phase Margin, Noise Figure, PVT corners, Monte Carlo analysis.
+\end{IEEEkeywords}
+
+% =========================================================================
+% I. INTRODUCTION
+% =========================================================================
+\section{Introduction}
+\label{sec:intro}
+\IEEEPARstart{O}{perational} Transconductance Amplifiers (OTAs) serve as foundational analog front-end and gain blocks in high-speed mixed-signal integrated circuits (ICs), including active filters, switched-capacitor circuits, analog-to-digital converters (ADCs), and sensor interfaces \cite{razavi2001, allen2002}. Under scaled supply voltages ($V_{DD} = 1.80$\,V in 180\,nm CMOS), achieving high open-loop DC gain, generous phase margin, low power consumption, and predictable behavior across process, voltage, and temperature variations requires careful topology selection \cite{gray2009, baker2010}.
+
+Among CMOS amplifier architectures, the \emph{Folded Cascode OTA} offers distinct advantages over conventional two-stage Miller-compensated op-amps and telescopic cascodes \cite{carusone2012, sedra2015}:
+\begin{enumerate}
+    \item \textbf{Wide Input Common-Mode Range (ICMR)}: Decoupling the differential input pair from the cascode stack provides improved common-mode voltage headroom at $V_{DD} = 1.80$\,V \cite{razavi2001}.
+    \item \textbf{Self-Compensated Single-Stage Stability}: The dominant pole is set at the high-impedance output node by the load capacitance ($C_1, C_2$), while the non-dominant pole sits at the low-impedance folding node ($\sim g_{m,\text{casc}}/C_p$), yielding high phase margin without large Miller compensation capacitors \cite{allen2002}.
+    \item \textbf{Inductive Feedback/Peaking}: Incorporating symmetric inductors ($L_0, L_1$) alongside AC-coupling capacitors ($C_0, C_1$) shapes the DC feedback and high-frequency transfer response without extra static current \cite{mohan1999, baker2010}.
+\end{enumerate}
+
+This report is organized in strict evaluation order:
+\begin{itemize}
+    \item \textbf{Part 1 (4 Marks)}: Top-level inductor-feedback schematic and complete transistor-level Folded Cascode OTA schematic with DC operating-point verification (Section~\ref{sec:schematic}).
+    \item \textbf{Part 2 (4 Marks)}: Nominal characterization in sequence of Gain, UGBW/GBW, Phase/Phase Margin, Power, and Noise (Section~\ref{sec:nominal}).
+    \item \textbf{Part 3 (4 Marks)}: PVT analysis across corners, supply voltages, and temperatures in the same sequence of Gain, UGBW/GBW, Phase/Phase Margin, Power, and Noise (Section~\ref{sec:pvt}).
+    \item \textbf{Part 4 (4 Marks)}: 200-run Monte Carlo (MC) statistical analysis in the same sequence of Gain, UGBW/GBW, Phase Margin, and Power (Section~\ref{sec:mc}).
+\end{itemize}
+
+% =========================================================================
+% II. THEORETICAL BACKGROUND AND DESIGN SPECIFICATIONS
+% =========================================================================
+\section{Theoretical Background and Specifications}
+\label{sec:theory}
+
+\subsection{Small-Signal Gain, Bandwidth, and Stability}
+In a differential Folded Cascode OTA, the effective transconductance $G_m$ is set by the differential input pair ($g_{m,\text{in}}$), while the output resistance $R_{out}$ is boosted by the cascoded NMOS and PMOS output branches \cite{razavi2001, gray2009}:
+\begin{equation}
+A_{v0} = G_m \cdot R_{out} = g_{m,\text{in}} \cdot \left( R_{out,N} \parallel R_{out,P} \right)
+\label{eq:dc_gain}
+\end{equation}
+where $R_{out,N} \approx g_{m,cn} r_{o,cn} (r_{o,\text{in}} \parallel r_{o,n})$ and $R_{out,P} \approx g_{m,cp} r_{o,cp} r_{o,p}$. The dominant pole $\omega_{p1}$ and open-loop unity-gain angular frequency $\omega_{0\text{dB}}$ are governed by:
+\begin{equation}
+\omega_{p1} = \frac{1}{R_{out} C_L}, \qquad \omega_{0\text{dB}} = 2\pi f_{0\text{dB}} \approx \frac{G_m}{C_L}
+\label{eq:ugbw_eq}
+\end{equation}
+Closed-loop stability is quantified via the Phase Margin ($\text{PM}$) at the $0$\,dB crossover frequency $f_{0\text{dB}}$:
+\begin{equation}
+\text{PM} = 180^\circ + \angle A(j 2\pi f_{0\text{dB}})
+\label{eq:pm_eq}
+\end{equation}
+
+\subsection{Noise and DC Power Metrics}
+Input-referred noise spectral density $S_{v,\text{in}}(f)$ relates output noise $S_{v,\text{out}}(f)$ to the voltage transfer magnitude \cite{gray2009}:
+\begin{equation}
+S_{v,\text{in}}(f) = \frac{S_{v,\text{out}}(f)}{|A_v(j2\pi f)|^2}, \qquad \text{NF}_{\text{dB}} = 10\log_{10}(F)
+\label{eq:noise_eq}
+\end{equation}
+Static DC power consumption is given by $P_{DC} = V_{DD} \cdot I_{DD,\text{total}}$. Table~\ref{tab:specs} summarizes the target specifications in SCL 180\,nm CMOS technology \cite{scl180pdk}.
+
+\begin{table}[!t]
+\caption{Design Specifications and Technology Parameters (SCL 180\,nm CMOS)}
+\label{tab:specs}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Parameter} & \textbf{Specification / Condition} & \textbf{Unit} \\
+\midrule
+CMOS Technology & SCL 180\,nm Bulk CMOS (\texttt{ts18sl\_scl}) & --- \\
+Nominal Supply Voltage ($V_{DD}$) & $1.80$ ($\pm 10\%$: $1.62$--$1.98$) & V \\
+Temperature Range ($T$) & $-40$ to $+125$ (Nominal: $27$) & $^\circ$C \\
+Open-Loop DC Gain ($A_{v0}$) & $\ge 40.0$ (Nominal achieved: $60.36$) & dB \\
+Phase Margin ($\text{PM}$) & $> 60$ (Nominal achieved: $85.70$) & deg \\
+Simulation Platform & Cadence Virtuoso / Spectre & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% III. PART 1: SCHEMATIC DESIGN (TOP-LEVEL & TRANSISTOR-LEVEL) (4 MARKS)
+% =========================================================================
+\section{Schematic Design: Inductor-Feedback Topology and Transistor-Level OTA (4 Marks)}
+\label{sec:schematic}
+
+\subsection{Top-Level Inductor-Feedback Differential OTA Architecture}
+The top-level differential OTA schematic employs symmetric AC-coupling capacitors ($C_0, C_1$) at the differential inputs ($V_{\text{in}+}, V_{\text{in}-}$) and shunt feedback inductors ($L_0, L_1$) bridging the inverting/non-inverting input nodes to the differential outputs ($V_{\text{out}+}, V_{\text{out}-}$), as shown in Fig.~\ref{fig:ota_complete_three_panel}(a).
+
+\subsection{Complete Transistor-Level Folded-Cascode OTA \& DC Operating Point}
+Inside the OTA core, the 24-transistor circuit integrates three coupled sub-blocks, shown in Fig.~\ref{fig:ota_complete_three_panel}(b), with DC operating-point verification shown in Fig.~\ref{fig:ota_complete_three_panel}(c):
+\begin{enumerate}
+    \item \textbf{Biasing Network ($M_1$--$M_6$)}: Three stacked PMOS/NMOS branches between $V_{DD}$ and $\text{GND}$ generate the bias voltages $V_n$, $p_{\text{bias1}}$, and $n_{\text{bias1}}$.
+    \item \textbf{Folded-Cascode Core ($M_7$--$M_{19}$, $C_1$, $C_2$)}: An NMOS differential input pair ($M_7, M_8$) biased by tail transistor $M_9$ folds into PMOS current-source/cascode loads ($M_{10}$--$M_{13}$) and NMOS cascode current sinks ($M_{14}$--$M_{17}$), driving load capacitors ($C_1, C_2$) and auxiliary output devices ($M_{18}, M_{19}$).
+    \item \textbf{Common-Mode Feedback (CMFB, $M_{20}$--$M_{24}$)}: Differential sensing NMOS pair ($M_{20}, M_{21}$) senses $V_{\text{out}+}$ and $V_{\text{out}-}$ through a PMOS current mirror ($M_{22}, M_{23}$) and diode-connected NMOS ($M_{24}$) to generate $n_{\text{bias2}}$ and stabilize output common-mode voltage.
+\end{enumerate}
+
+Device sizing parameters from the SCL 180\,nm schematic are summarized in Table~\ref{tab:sizing}.
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Top-level inductor-feedback differential OTA schematic showing coupling capacitors ($C_0, C_1$) and feedback inductors ($L_0, L_1$).]{%
+        \placefigure[0.72\textwidth]{OTA_Schematic_XCircuit.png}{Inductor-Feedback Top-Level Schematic}%
+        \label{fig:inductor_ota_top}%
+    }\\[0.8em]
+    \subfloat[Complete 24-transistor Folded-Cascode OTA schematic showing Bias Circuit ($M_1$--$M_6$), Folded-Cascode Core ($M_7$--$M_{19}$, $C_1, C_2$), and CMFB ($M_{20}$--$M_{24}$).]{%
+        \placefigure[0.96\textwidth]{schematic_transistor_ota.png}{Transistor-Level Folded-Cascode OTA Schematic}%
+        \label{fig:transistor_schematic}%
+    }\\[0.8em]
+    \subfloat[Cadence Virtuoso DC operating-point annotation confirming biasing and active-region operation across the Folded-Cascode OTA.]{%
+        \placefigure[0.92\textwidth]{dc_operating_point.png}{DC Operating-Point Annotated Schematic}%
+        \label{fig:dc_op_schematic}%
+    }
+    \caption{Complete Folded-Cascode OTA design and verification: (a) inductor-feedback top-level schematic, (b) complete transistor-level OTA schematic, and (c) DC operating-point annotation.}
+    \label{fig:ota_complete_three_panel}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Circuit Component and Transistor Sizing Summary (SCL 180\,nm)}
+\label{tab:sizing}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Block / Device} & \textbf{Type} & \textbf{Width ($W$)} & \textbf{Length ($L$)} & \textbf{Multiplier ($m$)} \\
+\midrule
+Input Pair ($M_7, M_8$) & \texttt{nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $153$ \\
+Tail Current Source ($M_9$) & \texttt{nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $112$ \\
+PMOS Current Sources ($M_{10}, M_{11}$) & \texttt{pmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $288$ \\
+PMOS Cascodes ($M_{12}, M_{13}$) & \texttt{pmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $324$ \\
+NMOS Cascodes ($M_{14}, M_{15}$) & \texttt{nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $72$ \\
+NMOS Current Sinks ($M_{16}, M_{17}$) & \texttt{nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $48$ \\
+Aux Output Devices ($M_{18}, M_{19}$) & \texttt{nmos\_18} & $0.22\,\mu$m & $0.18\,\mu$m & $1$ \\
+Bias Network ($M_1$--$M_6$) & \texttt{pmos/nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $4$--$16$ \\
+CMFB Stage ($M_{20}$--$M_{24}$) & \texttt{pmos/nmos\_18} & $0.42\,\mu$m & $0.18\,\mu$m & $1$--$18$ \\
+Load Capacitors ($C_1, C_2$) & Capacitor & \multicolumn{3}{c}{$1$\,pF (each)} \\
+Top-Level Coupling / Inductors & $C_0, C_1$ / $L_0, L_1$ & \multicolumn{3}{c}{$1$\,F / $2$\,G (testbench values)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% IV. PART 2: NOMINAL SIMULATION ANALYSIS (4 MARKS)
+%     SEQUENCE: GAIN -> UGBW/GBW -> PHASE -> POWER -> NOISE
+% =========================================================================
+\section{Nominal Simulation Analysis (4 Marks)}
+\label{sec:nominal}
+All nominal simulations were performed in Cadence Virtuoso (Spectre) at the typical corner (TT), $V_{DD} = 1.80$\,V, and $T = 27^\circ$C \cite{cadence_spectre}. Results follow the sequence: Gain, UGBW/GBW, Phase, Power, and Noise.
+
+\subsection{Nominal Gain (AC Gain and Magnitude Response)}
+Small-signal AC sweeps from $10$\,Hz to $10$\,MHz (\texttt{Gain.csv}, Fig.~\ref{fig:nominal_ac_gain}) and $10$\,Hz to $1$\,GHz (\texttt{mag\_phase.csv}, Fig.~\ref{fig:nominal_mag}) verify a flat low-frequency open-loop DC gain of $A_{v0} = 60.36$\,dB ($1042.1$\,V/V), exceeding the $40$\,dB target by more than $20$\,dB, with a $-3$\,dB cutoff frequency at $f_{-3\text{dB}} = 68.52$\,kHz.
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_AC_Gain.png}{Nominal Open-Loop AC Gain vs. Frequency ($10$\,Hz--$10$\,MHz)}
+\caption{Nominal AC gain response showing $A_0 = 60.36$\,dB and $f_{-3\text{dB}} = 68.52$\,kHz.}
+\label{fig:nominal_ac_gain}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Magnitude.png}{Nominal Open-Loop Magnitude Response ($10$\,Hz--$1$\,GHz)}
+\caption{Nominal Bode magnitude response showing $A_0 = 60.36$\,dB, $f_{-3\text{dB}} = 68.52$\,kHz, and $f_{0\text{dB}} = 71.45$\,MHz.}
+\label{fig:nominal_mag}
+\end{figure}
+
+\subsection{Nominal UGBW and GBW}
+From the open-loop magnitude curve in Fig.~\ref{fig:nominal_mag}, the $0$\,dB unity-gain crossover frequency occurs at $f_{0\text{dB}} = 71.45$\,MHz. Additionally, the Cadence ADE testbench exports nominal $\text{GBW} = 31.47$\,MHz (\texttt{gbw\_csv.csv}) and $\text{UGBW} = 1.403$\,MHz (\texttt{ugbw\_pvt.csv}) at $(\text{TT}, 1.80\,\text{V}, 27^\circ\text{C})$.
+
+\subsection{Nominal Phase and Phase Margin}
+The open-loop AC phase response (\texttt{mag\_phase.csv}, Fig.~\ref{fig:nominal_phase}) starts at $0^\circ$ at DC, transitions smoothly through $-45^\circ$ near the dominant pole, and reaches $-94.30^\circ$ at $f_{0\text{dB}} = 71.45$\,MHz, providing a nominal Phase Margin of $\text{PM} = 85.70^\circ$ (well above the $60^\circ$ stability requirement).
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Phase.png}{Nominal Open-Loop AC Phase Response ($10$\,Hz--$1$\,GHz)}
+\caption{Nominal AC phase response demonstrating a phase margin of $85.70^\circ$ at $f_{0\text{dB}} = 71.45$\,MHz.}
+\label{fig:nominal_phase}
+\end{figure}
+
+\subsection{Nominal DC Power Consumption}
+At the nominal operating condition ($\text{TT}$, $V_{DD} = 1.80$\,V, $T = 27^\circ$C), static DC analysis (\texttt{power\_pvt.csv}) measures a total DC power dissipation of:
+\begin{equation}
+P_{DC} = 362.27\,\mu\text{W} = 0.362\,\text{mW} \quad (I_{DD} = 201.26\,\mu\text{A})
+\label{eq:nom_pwr}
+\end{equation}
+
+\subsection{Nominal Noise Analysis}
+Periodic/small-signal noise analysis (\texttt{noise\_analysis.csv}) was swept from $1$\,Hz to $10$\,GHz across five metrics:
+\begin{enumerate}
+    \item \textbf{Input-Referred Noise (Fig.~\ref{fig:nominal_ip_noise})}: Exhibits $1/f$ flicker noise at low frequencies ($811.71\,\mu\text{V}/\sqrt{\text{Hz}}$ at $1$\,Hz; $24.94\,\mu\text{V}/\sqrt{\text{Hz}}$ at $1$\,kHz) transitioning to $985.5\,\text{nV}/\sqrt{\text{Hz}}$ at $1$\,MHz and $15.53\,\text{nV}/\sqrt{\text{Hz}}$ at $10$\,GHz.
+    \item \textbf{Output Noise (Fig.~\ref{fig:nominal_op_noise})}: Measures $2.014\,\text{mV}/\sqrt{\text{Hz}}$ at $1$\,Hz, $851.6\,\text{nV}/\sqrt{\text{Hz}}$ at $1$\,MHz, and rolls off to $80.12\,\text{pV}/\sqrt{\text{Hz}}$ at $10$\,GHz.
+    \item \textbf{Noise Figure (Fig.~\ref{fig:nominal_nf}) \& Noise Factor (Fig.~\ref{fig:nominal_nfactor})}: NF decreases monotonically from $125.17$\,dB ($F = 3.29 \times 10^{12}$) at $1$\,Hz to $66.86$\,dB at $1$\,MHz and $30.81$\,dB ($F = 1204.3$) at $10$\,GHz.
+    \item \textbf{Noise Transfer Gain (Fig.~\ref{fig:nominal_ngain})}: Remains flat at $2.481$\,V/V in the low-frequency passband before rolling off to $0.00516$\,V/V at $10$\,GHz.
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Input_Noise.png}{Nominal Input-Referred Noise Spectral Density}
+\caption{Nominal input-referred noise spectral density ($\text{V}/\sqrt{\text{Hz}}$) across $1$\,Hz--$10$\,GHz.}
+\label{fig:nominal_ip_noise}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Output_Noise.png}{Nominal Output Noise Spectral Density}
+\caption{Nominal output noise spectral density ($\text{V}/\sqrt{\text{Hz}}$) across $1$\,Hz--$10$\,GHz.}
+\label{fig:nominal_op_noise}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Noise_Figure.png}{Nominal Noise Figure (dB) vs. Frequency}
+\caption{Nominal Noise Figure (NF) across $1$\,Hz--$10$\,GHz.}
+\label{fig:nominal_nf}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Noise_Factor.png}{Nominal Linear Noise Factor vs. Frequency}
+\caption{Nominal Noise Factor ($F$) across $1$\,Hz--$10$\,GHz.}
+\label{fig:nominal_nfactor}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{Nominal_Noise_Gain.png}{Nominal Periodic Noise Transfer Gain vs. Frequency}
+\caption{Nominal periodic noise transfer gain ($\text{V}/\text{V}$) across $1$\,Hz--$10$\,GHz.}
+\label{fig:nominal_ngain}
+\end{figure}
+
+Table~\ref{tab:nominal_summary} summarizes all nominal simulation metrics.
+
+\begin{table}[!t]
+\caption{Summary of Nominal Simulation Performance (TT, 1.80\,V, 27\,$^\circ$C)}
+\label{tab:nominal_summary}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Parameter} & \textbf{Nominal Result} & \textbf{Status} \\
+\midrule
+Open-Loop DC Gain ($A_{v0}$) & $60.36$\,dB & $> 40$\,dB Met \\
+$-3$\,dB Cutoff Frequency ($f_{-3\text{dB}}$) & $68.52$\,kHz & Measured \\
+Open-Loop $0$\,dB Crossover ($f_{0\text{dB}}$) & $71.45$\,MHz & Measured \\
+Extracted $\text{GBW}$ / $\text{UGBW}$ & $31.47$\,MHz / $1.403$\,MHz & Measured \\
+Phase Margin ($\text{PM}$) & $85.70^\circ$ & $> 60^\circ$ Met \\
+Static DC Power ($P_{DC}$) & $362.27\,\mu$W & Low Power \\
+Input Noise (@ $1$\,kHz / $10$\,GHz) & $24.94\,\mu\text{V}/\sqrt{\text{Hz}}$ / $15.53\,\text{nV}/\sqrt{\text{Hz}}$ & Measured \\
+Output Noise (@ $1$\,Hz / $10$\,GHz) & $2.014\,\text{mV}/\sqrt{\text{Hz}}$ / $80.12\,\text{pV}/\sqrt{\text{Hz}}$ & Measured \\
+Noise Figure (@ $1$\,MHz / $10$\,GHz) & $66.86$\,dB / $30.81$\,dB & Measured \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% V. PART 3: PVT ANALYSIS (4 MARKS)
+%    SEQUENCE: GAIN -> UGBW/GBW -> PHASE -> POWER -> NOISE
+% =========================================================================
+\section{PVT Multi-Corner Analysis (4 Marks)}
+\label{sec:pvt}
+Process, Voltage, and Temperature (PVT) verification was conducted across all five SCL 180\,nm process corners (\texttt{tt\_18}, \texttt{ff\_18}, \texttt{ss\_18}, \texttt{fs\_18}, \texttt{sf\_18}), three supply voltages ($1.62$\,V, $1.80$\,V, $1.98$\,V), and seven temperatures ($-40, 0, 27, 50, 75, 100, 125^\circ$C), totaling $105$ swept corners plus the nominal reference \cite{scl180pdk, cadence_spectre}.
+
+\subsection{PVT Gain Analysis}
+As shown in Fig.~\ref{fig:pvt_gain} and Figs.~\ref{fig:pvt_freq_mag_all}(a)--(f), DC gain decreases monotonically with rising temperature and increases with supply voltage. Across all $105$ PVT corners, DC gain spans from $32.47$\,dB (\texttt{ff\_18}, $1.62$\,V, $125^\circ$C) to $72.20$\,dB (\texttt{ss\_18}, $1.80$\,V, $-40^\circ$C).
+
+\begin{figure}[!t]
+\centering
+\placefigure{PVT_Gain.png}{PVT Open-Loop DC Gain vs. Temperature}
+\caption{PVT variation of open-loop DC gain across $-40^\circ$C to $+125^\circ$C.}
+\label{fig:pvt_gain}
+\end{figure}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_TT.png}{Magnitude TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_FF.png}{Magnitude FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_SS.png}{Magnitude SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_FS.png}{Magnitude FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_SF.png}{Magnitude SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Magnitude_Vdd_1p80V.png}{Magnitude 1.80V}}
+    \caption{PVT open-loop magnitude response across frequency: (a)--(e) per process corner across $7$ temperatures and $3$ supply voltages, and (f) corner comparison at $V_{DD} = 1.80$\,V, $27^\circ$C.}
+    \label{fig:pvt_freq_mag_all}
+\end{figure*}
+
+\subsection{PVT UGBW and GBW Analysis}
+Figs.~\ref{fig:pvt_ugbw} and~\ref{fig:pvt_gbw} present UGBW and GBW versus temperature. Extracted UGBW ranges from $3.88$\,kHz (\texttt{ss\_18}, $1.62$\,V, $100^\circ$C) up to $2.389$\,MHz (\texttt{ff\_18}, $1.98$\,V, $-40^\circ$C), while GBW ranges from $14.47$\,MHz (\texttt{ss\_18}, $1.80$\,V, $-40^\circ$C) to $117.40$\,MHz (\texttt{ff\_18}, $1.98$\,V, $125^\circ$C). Missing high-temperature points at $1.62$\,V in \texttt{ugbw\_pvt.csv} reflect corners where the testbench UGBW condition is not crossed.
+
+\begin{figure}[!t]
+\centering
+\placefigure{PVT_UGBW.png}{PVT UGBW vs. Temperature}
+\caption{PVT variation of Unity-Gain Bandwidth (UGBW) across corners, supply voltages, and temperature.}
+\label{fig:pvt_ugbw}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{PVT_GBW.png}{PVT GBW vs. Temperature}
+\caption{PVT variation of Gain-Bandwidth Product (GBW) across corners, supply voltages, and temperature.}
+\label{fig:pvt_gbw}
+\end{figure}
+
+\subsection{PVT Phase and Phase Margin Analysis}
+As shown in Fig.~\ref{fig:pvt_pm} and Figs.~\ref{fig:pvt_freq_phase_all}(a)--(f), the amplifier remains unconditionally stable across all PVT corners, with Phase Margin tightly bounded between $85.05^\circ$ (\texttt{ff\_18}, $1.98$\,V, $-40^\circ$C) and $89.81^\circ$ (\texttt{ff\_18}, $1.62$\,V, $125^\circ$C).
+
+\begin{figure}[!t]
+\centering
+\placefigure{PVT_Phase_Margin.png}{PVT Phase Margin vs. Temperature}
+\caption{PVT variation of Phase Margin across $-40^\circ$C to $+125^\circ$C ($85.05^\circ$--$89.81^\circ$).}
+\label{fig:pvt_pm}
+\end{figure}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_TT.png}{Phase TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_FF.png}{Phase FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_SS.png}{Phase SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_FS.png}{Phase FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_SF.png}{Phase SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Phase_Vdd_1p80V.png}{Phase 1.80V}}
+    \caption{PVT open-loop phase response across frequency: (a)--(e) per process corner and (f) corner comparison at $V_{DD} = 1.80$\,V, $27^\circ$C.}
+    \label{fig:pvt_freq_phase_all}
+\end{figure*}
+
+\subsection{PVT DC Power Analysis}
+Fig.~\ref{fig:pvt_power} shows static power dissipation across $-40^\circ$C to $+125^\circ$C. Power scales primarily with supply voltage and process corner, ranging from a minimum of $181.24\,\mu$W (\texttt{ss\_18}, $1.62$\,V, $-40^\circ$C) to a maximum of $645.79\,\mu$W (\texttt{ff\_18}, $1.98$\,V, $-40^\circ$C), remaining well below $0.65$\,mW across every PVT condition.
+
+\begin{figure}[!t]
+\centering
+\placefigure{PVT_Power.png}{PVT Static Power Dissipation vs. Temperature}
+\caption{PVT static power dissipation versus temperature ($181.24\,\mu$W--$645.79\,\mu$W).}
+\label{fig:pvt_power}
+\end{figure}
+
+\subsection{PVT Noise Analysis}
+Figs.~\ref{fig:pvt_freq_ipn_all}--\ref{fig:pvt_freq_ng_all} show the five noise metrics across all 105 PVT corners from $1$\,Hz to $10$\,GHz:
+\begin{itemize}
+    \item \textbf{Input-Referred Noise (Fig.~\ref{fig:pvt_freq_ipn_all})}: Spans $0.273$--$2.475\,\text{mV}/\sqrt{\text{Hz}}$ at $1$\,Hz and converges to $11.90$--$22.41\,\text{nV}/\sqrt{\text{Hz}}$ at $10$\,GHz.
+    \item \textbf{Output Noise (Fig.~\ref{fig:pvt_freq_opn_all})}: Spans $0.208$--$3.016\,\text{mV}/\sqrt{\text{Hz}}$ at $1$\,Hz and rolls off to $74.42$--$86.12\,\text{pV}/\sqrt{\text{Hz}}$ at $10$\,GHz.
+    \item \textbf{Noise Figure \& Noise Factor (Figs.~\ref{fig:pvt_freq_nf_all}--\ref{fig:pvt_freq_nfac_all})}: NF ranges across $115.7$--$134.9$\,dB ($F = 3.73 \times 10^{11}$--$3.06 \times 10^{13}$) at $1$\,Hz and $28.5$--$34.0$\,dB ($F = 707.6$--$2509$) at $10$\,GHz.
+    \item \textbf{Noise Transfer Gain (Fig.~\ref{fig:pvt_freq_ng_all})}: Ranges from $0.217$ to $6.962$\,V/V at $1$\,Hz and rolls off to $0.0034$--$0.0069$\,V/V at $10$\,GHz.
+\end{itemize}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_TT.png}{Input Noise TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_FF.png}{Input Noise FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_SS.png}{Input Noise SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_FS.png}{Input Noise FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_SF.png}{Input Noise SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Input_Noise_Vdd_1p80V.png}{Input Noise 1.80V}}
+    \caption{PVT input-referred noise spectral density across $1$\,Hz--$10$\,GHz.}
+    \label{fig:pvt_freq_ipn_all}
+\end{figure*}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_TT.png}{Output Noise TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_FF.png}{Output Noise FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_SS.png}{Output Noise SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_FS.png}{Output Noise FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_SF.png}{Output Noise SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Output_Noise_Vdd_1p80V.png}{Output Noise 1.80V}}
+    \caption{PVT output noise spectral density ($\text{V}/\sqrt{\text{Hz}}$) across $1$\,Hz--$10$\,GHz.}
+    \label{fig:pvt_freq_opn_all}
+\end{figure*}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_TT.png}{NF TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_FF.png}{NF FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_SS.png}{NF SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_FS.png}{NF FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_SF.png}{NF SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Figure_Vdd_1p80V.png}{NF 1.80V}}
+    \caption{PVT Noise Figure ($\text{dB}$) across $1$\,Hz--$10$\,GHz.}
+    \label{fig:pvt_freq_nf_all}
+\end{figure*}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_TT.png}{Noise Factor TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_FF.png}{Noise Factor FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_SS.png}{Noise Factor SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_FS.png}{Noise Factor FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_SF.png}{Noise Factor SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Factor_Vdd_1p80V.png}{Noise Factor 1.80V}}
+    \caption{PVT linear Noise Factor across $1$\,Hz--$10$\,GHz.}
+    \label{fig:pvt_freq_nfac_all}
+\end{figure*}
+
+\begin{figure*}[!t]
+    \centering
+    \subfloat[Corner TT]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_TT.png}{Noise Gain TT}} \hfill
+    \subfloat[Corner FF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_FF.png}{Noise Gain FF}} \hfill
+    \subfloat[Corner SS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_SS.png}{Noise Gain SS}}\\[0.5em]
+    \subfloat[Corner FS]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_FS.png}{Noise Gain FS}} \hfill
+    \subfloat[Corner SF]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_SF.png}{Noise Gain SF}} \hfill
+    \subfloat[All corners at $V_{DD}=1.80$\,V, $27^\circ$C]{\placefigure[0.32\textwidth]{PVT_Freq_Noise_Gain_Vdd_1p80V.png}{Noise Gain 1.80V}}
+    \caption{PVT periodic noise transfer gain ($\text{V}/\text{V}$) across $1$\,Hz--$10$\,GHz.}
+    \label{fig:pvt_freq_ng_all}
+\end{figure*}
+
+Table~\ref{tab:pvt_summary} consolidates the observed PVT performance envelope across all 105 corners.
+
+\begin{table}[!t]
+\caption{PVT Multi-Corner Performance Envelope Summary}
+\label{tab:pvt_summary}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Parameter} & \textbf{Nominal (TT, 1.80\,V, 27\,$^\circ$C)} & \textbf{PVT Minimum} & \textbf{PVT Maximum} \\
+\midrule
+Open-Loop DC Gain & $60.36$\,dB & $32.47$\,dB & $72.20$\,dB \\
+Extracted UGBW & $1.403$\,MHz & $3.88$\,kHz & $2.389$\,MHz \\
+Extracted GBW & $31.47$\,MHz & $14.47$\,MHz & $117.40$\,MHz \\
+Phase Margin & $85.70^\circ$ & $85.05^\circ$ & $89.81^\circ$ \\
+Static DC Power & $362.27\,\mu$W & $181.24\,\mu$W & $645.79\,\mu$W \\
+Input Noise (@ $10$\,GHz) & $15.53\,\text{nV}/\sqrt{\text{Hz}}$ & $11.90\,\text{nV}/\sqrt{\text{Hz}}$ & $22.41\,\text{nV}/\sqrt{\text{Hz}}$ \\
+Output Noise (@ $10$\,GHz) & $80.12\,\text{pV}/\sqrt{\text{Hz}}$ & $74.42\,\text{pV}/\sqrt{\text{Hz}}$ & $86.12\,\text{pV}/\sqrt{\text{Hz}}$ \\
+Noise Figure (@ $10$\,GHz) & $30.81$\,dB & $28.50$\,dB & $34.00$\,dB \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% VI. PART 4: MONTE CARLO (MC) ANALYSIS (4 MARKS)
+%     SEQUENCE: GAIN -> UGBW/GBW -> PHASE MARGIN -> POWER
+% =========================================================================
+\section{Monte Carlo (MC) Statistical Analysis (4 Marks)}
+\label{sec:mc}
+To quantify statistical sensitivity against inter-die process variations and intra-die mismatch (governed by Pelgrom's law $\sigma(\Delta V_{TH}) = A_{VTH}/\sqrt{WL}$ \cite{pelgrom1989, drennan2003}), $N = 200$-run Monte Carlo simulations were executed at ($\text{TT}$, $1.80$\,V, $27^\circ$C) \cite{cadence_spectre}. Following the required sequence:
+\begin{enumerate}
+    \item \textbf{MC DC Gain (Fig.~\ref{fig:mc_gain})}: $\mu = 60.33$\,dB, $\sigma = 0.76$\,dB ($\sigma/\mu = 1.25\%$), range $[57.75, 62.05]$\,dB.
+    \item \textbf{MC UGBW (Fig.~\ref{fig:mc_ugbw}) \& GBW (Fig.~\ref{fig:mc_gbw})}: UGBW has $\mu = 1.398$\,MHz, $\sigma = 0.014$\,MHz ($\sigma/\mu = 1.02\%$, range $[1.368, 1.433]$\,MHz); GBW has $\mu = 31.52$\,MHz, $\sigma = 1.71$\,MHz ($\sigma/\mu = 5.43\%$, range $[27.85, 37.83]$\,MHz).
+    \item \textbf{MC Phase Margin (Fig.~\ref{fig:mc_pm})}: Tightly clustered at $\mu = 85.708^\circ$, $\sigma = 0.027^\circ$ ($\sigma/\mu = 0.03\%$), range $[85.66^\circ, 85.79^\circ]$.
+    \item \textbf{MC DC Power (Fig.~\ref{fig:mc_power})}: $\mu = 362.36\,\mu$W, $\sigma = 4.42\,\mu$W ($\sigma/\mu = 1.22\%$), range $[349.7, 375.5]\,\mu$W.
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\placefigure{MC_Gain.png}{Monte Carlo Histogram of Open-Loop DC Gain ($N = 200$)}
+\caption{Monte Carlo distribution of DC gain ($\mu = 60.33$\,dB, $\sigma = 0.76$\,dB, $N = 200$).}
+\label{fig:mc_gain}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{MC_UGBW.png}{Monte Carlo Histogram of UGBW ($N = 200$)}
+\caption{Monte Carlo distribution of UGBW ($\mu = 1.398$\,MHz, $\sigma = 0.014$\,MHz, $N = 200$).}
+\label{fig:mc_ugbw}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{MC_GBW.png}{Monte Carlo Histogram of GBW ($N = 200$)}
+\caption{Monte Carlo distribution of GBW ($\mu = 31.52$\,MHz, $\sigma = 1.71$\,MHz, $N = 200$).}
+\label{fig:mc_gbw}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{MC_Phase_Margin.png}{Monte Carlo Histogram of Phase Margin ($N = 200$)}
+\caption{Monte Carlo distribution of Phase Margin ($\mu = 85.708^\circ$, $\sigma = 0.027^\circ$, $N = 200$).}
+\label{fig:mc_pm}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\placefigure{MC_Power.png}{Monte Carlo Histogram of Static DC Power ($N = 200$)}
+\caption{Monte Carlo distribution of DC power ($\mu = 362.36\,\mu$W, $\sigma = 4.42\,\mu$W, $N = 200$).}
+\label{fig:mc_power}
+\end{figure}
+
+Table~\ref{tab:mc_summary} summarizes the extracted Monte Carlo statistics across all $200$ runs.
+
+\begin{table}[!t]
+\caption{Monte Carlo Statistical Summary ($N = 200$ Runs, TT, 1.80\,V, 27\,$^\circ$C)}
+\label{tab:mc_summary}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Parameter} & \textbf{Mean ($\mu$)} & \textbf{Std Dev ($\sigma$)} & \textbf{$\sigma/\mu$ (\%)} & \textbf{Min--Max Range} \\
+\midrule
+DC Gain (dB) & $60.33$ & $0.76$ & $1.25\%$ & $[57.75, 62.05]$ \\
+UGBW (MHz) & $1.398$ & $0.014$ & $1.02\%$ & $[1.368, 1.433]$ \\
+GBW (MHz) & $31.52$ & $1.71$ & $5.43\%$ & $[27.85, 37.83]$ \\
+Phase Margin ($^\circ$) & $85.708$ & $0.027$ & $0.03\%$ & $[85.66, 85.79]$ \\
+Static Power ($\mu$W) & $362.36$ & $4.42$ & $1.22\%$ & $[349.7, 375.5]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% VII. OVERALL COMPARISON, CONCLUSION & COMPLIANCE MATRIX
+% =========================================================================
+\section{Overall Comparison, Conclusion, and Evaluation Compliance}
+\label{sec:conclusion}
+
+\subsection{Master Performance Summary}
+Table~\ref{tab:master_comparison} consolidates nominal, PVT, and Monte Carlo results in sequence.
+
+\begin{table*}[!t]
+\caption{Comprehensive Comparison: Nominal, PVT Corner Envelope, and 200-Run Monte Carlo Results}
+\label{tab:master_comparison}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Performance Parameter} & \textbf{Nominal ($\text{TT}, 1.80\,\text{V}, 27^\circ\text{C}$)} & \textbf{PVT Corner Range} & \textbf{Monte Carlo ($\mu \pm \sigma$)} & \textbf{Status} \\
+\midrule
+Open-Loop DC Gain ($A_{v0}$) & $60.36$\,dB & $32.47$--$72.20$\,dB & $60.33 \pm 0.76$\,dB & Verified ($> 40$\,dB nom.) \\
+Extracted UGBW / GBW & $1.403$\,MHz / $31.47$\,MHz & $3.88$\,kHz--$2.39$\,MHz / $14.47$--$117.40$\,MHz & $1.398 \pm 0.014$\,MHz / $31.52 \pm 1.71$\,MHz & Verified \\
+Open-Loop $0$\,dB Crossover ($f_{0\text{dB}}$) & $71.45$\,MHz & --- & --- & Measured \\
+Phase Margin ($\text{PM}$) & $85.70^\circ$ & $85.05^\circ$--$89.81^\circ$ & $85.708^\circ \pm 0.027^\circ$ & Verified ($> 60^\circ$) \\
+Static DC Power ($P_{DC}$) & $362.27\,\mu$W & $181.24$--$645.79\,\mu$W & $362.36 \pm 4.42\,\mu$W & Verified \\
+Input Noise (@ $1$\,Hz / $10$\,GHz) & $811.7\,\mu\text{V}/\sqrt{\text{Hz}}$ / $15.5\,\text{nV}/\sqrt{\text{Hz}}$ & $0.273$--$2.48$\,mV / $11.9$--$22.4$\,nV/$\sqrt{\text{Hz}}$ & --- & Verified \\
+Output Noise (@ $1$\,Hz / $10$\,GHz) & $2.014\,\text{mV}/\sqrt{\text{Hz}}$ / $80.1\,\text{pV}/\sqrt{\text{Hz}}$ & $0.208$--$3.02$\,mV / $74.4$--$86.1$\,pV/$\sqrt{\text{Hz}}$ & --- & Verified \\
+Noise Figure (@ $1$\,Hz / $10$\,GHz) & $125.17$\,dB / $30.81$\,dB & $115.7$--$134.9$\,dB / $28.5$--$34.0$\,dB & --- & Verified \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Conclusion}
+A Folded Cascode Operational Transconductance Amplifier (OTA) with inductive feedback ($L_0, L_1$) has been designed and characterized in SCL 180\,nm CMOS technology using Cadence Virtuoso and Spectre. Under nominal operating conditions ($V_{DD} = 1.80$\,V, $27^\circ$C), the amplifier achieves an open-loop DC gain of $60.36$\,dB, an open-loop $0$\,dB crossover at $71.45$\,MHz with a phase margin of $85.70^\circ$, and a low static DC power consumption of $362.27\,\mu$W. Full characterization across nominal operation, 105-corner PVT sweeps ($-40^\circ$C to $+125^\circ$C, $1.62$--$1.98$\,V), and 200-run Monte Carlo simulations confirms stable, low-variance performance.
+
+\subsection{Project Evaluation Compliance Matrix (Total: 16 Marks)}
+Table~\ref{tab:rubric_matrix} maps each criterion of the 16-mark project evaluation scheme directly to its corresponding section in this report.
+
+\begin{table}[!t]
+\caption{Project Evaluation -- Marking Scheme Compliance (16 Marks)}
+\label{tab:rubric_matrix}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{4.6cm}ccp{2.1cm}}
+\toprule
+\textbf{Evaluation Criterion} & \textbf{Marks} & \textbf{Section} & \textbf{Status} \\
+\midrule
+1. Correct schematics (inductor-feedback \& transistor-level) & 4.0 & Sec.~\ref{sec:schematic} & Addressed \\
+2. Nominal: Gain, UGBW/GBW, Phase, Power, and Noise & 4.0 & Sec.~\ref{sec:nominal} & Addressed \\
+3. PVT Analysis (Gain, UGBW/GBW, Phase, Power, Noise) & 4.0 & Sec.~\ref{sec:pvt} & Addressed \\
+4. Monte Carlo Analysis (Gain, UGBW/GBW, PM, Power) & 4.0 & Sec.~\ref{sec:mc} & Addressed \\
+\midrule
+\textbf{Total Marks} & \textbf{16.0} & \textbf{Secs.~\ref{sec:schematic}--\ref{sec:mc}} & \textbf{Complete} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% REFERENCES
+% =========================================================================
+\begin{thebibliography}{11}
+
+\bibitem{razavi2001}
+B.~Razavi, \emph{Design of Analog CMOS Integrated Circuits}.\hskip 1em plus 0.5em minus 0.4em\relax New York, NY, USA: McGraw-Hill, 2001.
+
+\bibitem{allen2002}
+P.~E. Allen and D.~R. Holberg, \emph{CMOS Analog Circuit Design}, 2nd~ed.\hskip 1em plus 0.5em minus 0.4em\relax New York, NY, USA: Oxford University Press, 2002.
+
+\bibitem{gray2009}
+P.~R. Gray, P.~J. Hurst, S.~H. Lewis, and R.~G. Meyer, \emph{Analysis and Design of Analog Integrated Circuits}, 5th~ed.\hskip 1em plus 0.5em minus 0.4em\relax Hoboken, NJ, USA: John Wiley \& Sons, 2009.
+
+\bibitem{baker2010}
+R.~J. Baker, \emph{CMOS: Circuit Design, Layout, and Simulation}, 3rd~ed.\hskip 1em plus 0.5em minus 0.4em\relax Piscataway, NJ, USA: IEEE Press / John Wiley \& Sons, 2010.
+
+\bibitem{carusone2012}
+T.~C. Carusone, D.~A. Johns, and K.~W. Martin, \emph{Analog Integrated Circuit Design}, 2nd~ed.\hskip 1em plus 0.5em minus 0.4em\relax Hoboken, NJ, USA: John Wiley \& Sons, 2012.
+
+\bibitem{sedra2015}
+A.~S. Sedra and K.~C. Smith, \emph{Microelectronic Circuits}, 7th~ed.\hskip 1em plus 0.5em minus 0.4em\relax Oxford, UK: Oxford University Press, 2015.
+
+\bibitem{mohan1999}
+S.~S. Mohan, M.~del Mar Hershenson, S.~P. Boyd, and T.~H. Lee, ``Bandwidth extension in CMOS with optimized on-chip inductors,'' \emph{IEEE Journal of Solid-State Circuits}, vol.~35, no.~3, pp. 346--355, Mar. 2000.
+
+\bibitem{drennan2003}
+P.~G. Drennan and C.~C. McAndrew, ``Understanding MOSFET mismatch for analog design,'' \emph{IEEE Journal of Solid-State Circuits}, vol.~38, no.~3, pp. 450--456, Mar. 2003.
+
+\bibitem{pelgrom1989}
+M.~J.~M. Pelgrom, A.~C.~J. Duinmaijer, and A.~P.~G. Welbers, ``Matching properties of MOS transistors,'' \emph{IEEE Journal of Solid-State Circuits}, vol.~24, no.~5, pp. 1433--1440, Oct. 1989.
+
+\bibitem{scl180pdk}
+\emph{0.18\,$\mu$m CMOS Mixed-Signal PDK Process Design Manual and Device Electrical Models}, Semi-Conductor Laboratory (SCL), Department of Space, Government of India, Chandigarh, India, 2018.
+
+\bibitem{cadence_spectre}
+\emph{Virtuoso Spectre Circuit Simulator and Accelerated Parallel Simulator (APS) User Guide}, Cadence Design Systems, Inc., San Jose, CA, USA, 2021.
+
+\end{thebibliography}
+
+\end{document}

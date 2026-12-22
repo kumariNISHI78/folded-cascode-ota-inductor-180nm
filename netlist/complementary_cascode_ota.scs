@@ -1,0 +1,112 @@
+//=============================================================================
+// Cadence Spectre Simulation Netlist: Complementary Dual-Folded Cascode OTA (M1-M20)
+// Process Technology: SCL 180nm CMOS | Supply: AVDD = 1.8V, AVSS = 0V
+// Fully Differential Complementary Push-Pull Architecture
+//=============================================================================
+
+simulator lang=spectre
+global 0 avdd avss
+
+// SCL 180nm Level 1 / BSIM3 Equivalent Models
+model nmos_scl180 mos1 type=n vto=0.48 kp=115u lambda=0.04 tox=4.1n \
+    cgso=3.5e-10 cgdo=3.5e-10
+model pmos_scl180 mos1 type=p vto=-0.48 kp=55u lambda=0.05 tox=4.1n \
+    cgso=3.5e-10 cgdo=3.5e-10
+
+// Power Supply
+Vsupply (avdd 0) vsource dc=1.8
+Vground (avss 0) vsource dc=0.0
+
+//=============================================================================
+// SUB-CIRCUIT 1: Transistor-Level Biasing & Master Current Generator
+//=============================================================================
+// Master Beta-Multiplier
+M_BP1 (vbp1 vbp1 avdd avdd) pmos_scl180 w=15.0u l=0.36u
+M_BP2 (vbn1 vbp1 avdd avdd) pmos_scl180 w=15.0u l=0.36u
+M_BN1 (vbp1 vbn1 vs1 0)     nmos_scl180 w=8.0u  l=0.36u
+M_BN2 (vbn1 vbn1 0 0)       nmos_scl180 w=8.0u  l=0.36u
+R_s   (vs1 0)               resistor    r=2000
+M_BSU (vbp1 0 avdd avdd)    pmos_scl180 w=1.0u  l=4.00u
+
+// Cascode Bias Ladders: VBNS (1.54V) & VBN2 (0.96V)
+M_BNS1 (vbns vbp1 avdd avdd) pmos_scl180 w=20.0u l=0.36u
+M_BNS2 (vbns vbns vbn2 0)    nmos_scl180 w=6.0u  l=0.25u
+M_BN2d (vbn2 vbn2 0 0)       nmos_scl180 w=12.0u l=0.25u
+
+// Cascode Bias Ladders: VBP2 (0.84V) & VBPS (0.26V)
+M_BP2d (avdd vbp2 vbp2 avdd) pmos_scl180 w=12.0u l=0.25u
+M_BPS1 (vbp2 vbps vbps avdd) pmos_scl180 w=6.0u  l=0.25u
+M_BPS2 (vbps vbn1 0 0)       nmos_scl180 w=20.0u l=0.36u
+
+//=============================================================================
+// SUB-CIRCUIT 2: Continuous-Time CMFB Circuit
+//=============================================================================
+R_cm1 (voutp vocm_sense) resistor r=1.0M
+R_cm2 (voutn vocm_sense) resistor r=1.0M
+
+R_ref1 (avdd vcm_ref) resistor r=10k
+R_ref2 (vcm_ref 0)    resistor r=10k
+C_ref  (vcm_ref 0)    capacitor c=5p
+
+M_MC5 (mc5_tail vbn1 0 0)     nmos_scl180 w=16.0u l=0.36u
+M_MC3 (vmc1 vcm_ref mc5_tail 0) nmos_scl180 w=20.0u l=0.22u
+M_MC4 (cmfb vocm_sense mc5_tail 0) nmos_scl180 w=20.0u l=0.22u
+M_MC1 (vmc1 vmc1 avdd avdd)   pmos_scl180 w=16.0u l=0.36u
+M_MC2 (cmfb vmc1 avdd avdd)   pmos_scl180 w=16.0u l=0.36u
+
+//=============================================================================
+// SUB-CIRCUIT 3: Core Complementary Dual-Folded Cascode OTA (M1 - M20)
+//=============================================================================
+// Top PMOS Tail Sources (M5, M6)
+M5 (vs_p vbp1 avdd avdd) pmos_scl180 w=55.0u l=0.36u
+M6 (vs_p vbp1 avdd avdd) pmos_scl180 w=55.0u l=0.36u
+
+// PMOS Differential Input Pair (M1, M2)
+M1 (vx1 vip vs_p avdd) pmos_scl180 w=36.0u l=0.22u
+M2 (vx2 vin vs_p avdd) pmos_scl180 w=36.0u l=0.22u
+
+// NMOS Differential Input Pair (M3, M4)
+M3 (vx1 vip vs_n 0) nmos_scl180 w=17.5u l=0.22u
+M4 (vx2 vin vs_n 0) nmos_scl180 w=17.5u l=0.22u
+
+// Bottom NMOS Tail Sinks (M7, M8)
+M7 (vs_n vbn1 0 0) nmos_scl180 w=26.0u l=0.36u
+M8 (vs_n vbn1 0 0) nmos_scl180 w=26.0u l=0.36u
+
+// NMOS Folding Cascodes (M9, M10)
+M9  (vyp1 vbns vx1 0) nmos_scl180 w=35.0u l=0.18u
+M10 (vyp2 vbns vx2 0) nmos_scl180 w=35.0u l=0.18u
+
+// PMOS Folding Cascodes (M11, M12)
+M11 (vyn1 vbps vx1 avdd) pmos_scl180 w=70.0u l=0.18u
+M12 (vyn2 vbps vx2 avdd) pmos_scl180 w=70.0u l=0.18u
+
+// Output Stage: Top PMOS Current Sources (M13, M14)
+M13 (vyp1 cmfb avdd avdd) pmos_scl180 w=74.0u l=0.36u
+M14 (vyp2 cmfb avdd avdd) pmos_scl180 w=74.0u l=0.36u
+
+// Output Stage: PMOS Cascodes (M15, M16)
+M15 (voutp vbp2 vyp1 avdd) pmos_scl180 w=60.0u l=0.18u
+M16 (voutn vbp2 vyp2 avdd) pmos_scl180 w=60.0u l=0.18u
+
+// Output Stage: NMOS Cascodes (M17, M18)
+M17 (voutp vbn2 vyn1 0) nmos_scl180 w=30.0u l=0.18u
+M18 (voutn vbn2 vyn2 0) nmos_scl180 w=30.0u l=0.18u
+
+// Output Stage: Bottom NMOS Current Sinks (M19, M20)
+M19 (vyn1 vbn1 0 0) nmos_scl180 w=36.0u l=0.36u
+M20 (vyn2 vbn1 0 0) nmos_scl180 w=36.0u l=0.36u
+
+// Load Capacitors (CL = 0.5 pF)
+CL_p (voutp 0) capacitor c=0.5p
+CL_n (voutn 0) capacitor c=0.5p
+
+// Input Signal Setup
+V_cm_in (vin_cm 0) vsource dc=0.90
+V_inp   (vip vin_cm) vsource dc=0 mag=0.5 phase=0
+V_inm   (vin vin_cm) vsource dc=0 mag=0.5 phase=180
+
+// Analyses
+opDC dc
+acAnalysis ac start=1k stop=100G dec=20
+transAnalysis tran start=0 stop=30n step=0.05n

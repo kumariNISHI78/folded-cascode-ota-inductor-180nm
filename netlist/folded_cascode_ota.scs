@@ -1,0 +1,117 @@
+//=============================================================================
+// Cadence Spectre Simulation Netlist: Complete Transistor-Level Folded Cascode OTA
+// Process Technology: 180nm CMOS | Supply: VDD = 1.8V, GND = 0V
+// 100% TRANSISTOR-LEVEL: Absolutely NO ideal voltage sources for biasing
+//=============================================================================
+
+simulator lang=spectre
+global 0 vdd
+
+//-----------------------------------------------------------------------------
+// Level 1 / BSIM3 Model Equivalents (180nm Process)
+//-----------------------------------------------------------------------------
+model nmos_180n mos1 type=n vto=0.48 kp=110u lambda=0.04 tox=4.1n \
+    cgso=3.5e-10 cgdo=3.5e-10
+model pmos_180n mos1 type=p vto=-0.48 kp=60u lambda=0.05 tox=4.1n \
+    cgso=3.5e-10 cgdo=3.5e-10
+
+//-----------------------------------------------------------------------------
+// Power Supply
+//-----------------------------------------------------------------------------
+Vsupply (vdd 0) vsource dc=1.8
+
+//=============================================================================
+// SUB-CIRCUIT 1: Beta-Multiplier Bias Generator (Vn, Vp generation)
+//=============================================================================
+// BP1: PMOS Diode generating Vp (gate=drain=vbp)
+M_BP1 (vbp vbp vdd vdd) pmos_180n w=15.0u l=0.36u
+// BP2: PMOS Mirror copying current into Vn branch
+M_BP2 (vbn vbp vdd vdd) pmos_180n w=15.0u l=0.36u
+// BN1: NMOS in Degenerated Branch
+M_BN1 (vbp vbn vs1 0) nmos_180n w=8.0u l=0.36u
+// Rs: Degeneration Resistor (sets bias current ~50uA)
+R_s (vs1 0) resistor r=2000
+// BN2: NMOS Diode generating Vn (gate=drain=vbn)
+M_BN2 (vbn vbn 0 0) nmos_180n w=8.0u l=0.36u
+// BSU: Startup Transistor (weak PMOS pull-down to ensure non-zero startup)
+M_BSU (vbp 0 vdd vdd) pmos_180n w=1.0u l=4.00u
+
+//=============================================================================
+// SUB-CIRCUIT 2: Vcasn Bias Generator (Wide-Swing NMOS Cascode Gate Bias)
+//=============================================================================
+// MCP_N: PMOS Current Mirror from Vp (sets ladder current ~50uA)
+M_MCPN (vcasn vbp vdd vdd) pmos_180n w=15.0u l=0.36u
+// MCN_cas: Diode-connected NMOS setting Vcasn ≈ 0.88V
+M_MCNcas (vcasn vcasn 0 0) nmos_180n w=2.0u l=0.36u
+
+//=============================================================================
+// SUB-CIRCUIT 3: Vcasp Bias Generator (PMOS Cascode Gate Bias)
+//=============================================================================
+// MCP_cas: Diode-connected PMOS setting Vcasp ≈ 0.89V
+M_MCPcas (vcasp vcasp vdd vdd) pmos_180n w=3.3u l=0.36u
+// MCN_P: NMOS Current Mirror from Vn (sinks ladder current ~50uA)
+M_MCNP (vcasp vbn 0 0) nmos_180n w=8.0u l=0.36u
+
+//=============================================================================
+// SUB-CIRCUIT 4: Common-Mode Feedback (CMFB) Circuit
+//=============================================================================
+// Continuous-Time Common-Mode Sensing Resistors
+R_cm1 (voutp vocm_sense) resistor r=1.0M
+R_cm2 (voutm vocm_sense) resistor r=1.0M
+
+// Nominal Vcm_ref Voltage Divider (sets Vref = VDD / 2 = 0.90V)
+R_ref1 (vdd vcm_ref) resistor r=10k
+R_ref2 (vcm_ref 0) resistor r=10k
+C_ref_byp (vcm_ref 0) capacitor c=5p
+
+// CMFB Error Amplifier (Differential Pair + Current Mirror Load)
+// Tail current source (biased by Vn)
+M_MC5 (mc5_tail vbn 0 0) nmos_180n w=16.0u l=0.36u
+// Input Pair (MC3: Vref = 0.90V, MC4: Sense = Vocm_sense)
+M_MC3 (vmc1 vcm_ref mc5_tail 0) nmos_180n w=20.0u l=0.22u
+M_MC4 (vcmfb vocm_sense mc5_tail 0) nmos_180n w=20.0u l=0.22u
+// PMOS Current Mirror Load
+M_MC1 (vmc1 vmc1 vdd vdd) pmos_180n w=16.0u l=0.36u
+M_MC2 (vcmfb vmc1 vdd vdd) pmos_180n w=16.0u l=0.36u
+
+//=============================================================================
+// SUB-CIRCUIT 5: Folded Cascode OTA Core (Transistors M0 – M10)
+//=============================================================================
+// Differential Input Pair
+M1 (vd_m1 vinp vs_tail 0) nmos_180n w=65.0u l=0.22u
+M2 (vd_m2 vinm vs_tail 0) nmos_180n w=65.0u l=0.22u
+
+// Tail Current Source
+M0 (vs_tail vbn 0 0) nmos_180n w=120.0u l=0.36u
+
+// Top PMOS Current Sources (Folding Nodes)
+M9 (vd_m1 vbp vdd vdd) pmos_180n w=160.0u l=0.36u
+M10 (vd_m2 vbp vdd vdd) pmos_180n w=160.0u l=0.36u
+
+// PMOS Cascode Transistors
+M7 (voutm vcasp vd_m1 vdd) pmos_180n w=55.0u l=0.25u
+M8 (voutp vcasp vd_m2 vdd) pmos_180n w=55.0u l=0.25u
+
+// NMOS Cascode Transistors
+M5 (voutm vcasn vd_m3 0) nmos_180n w=45.0u l=0.25u
+M6 (voutp vcasn vd_m4 0) nmos_180n w=45.0u l=0.25u
+
+// Bottom NMOS Current Sinks (driven by CMFB output)
+M3 (vd_m3 vcmfb 0 0) nmos_180n w=55.0u l=0.36u
+M4 (vd_m4 vcmfb 0 0) nmos_180n w=55.0u l=0.36u
+
+// Load Capacitors (CL = 0.5 pF on each single-ended output)
+CL_p (voutp 0) capacitor c=0.5p
+CL_m (voutm 0) capacitor c=0.5p
+
+// Input Common-Mode & Small-Signal AC Sources
+V_cm_in (vin_cm 0) vsource dc=0.90
+V_inp (vinp vin_cm) vsource dc=0 mag=0.5 phase=0
+V_inm (vinm vin_cm) vsource dc=0 mag=0.5 phase=180
+
+//=============================================================================
+// Simulation Analyses
+//=============================================================================
+opDC dc
+acAnalysis ac start=1k stop=10G dec=20 annotate=status
+transAnalysis tran start=0 stop=100n step=0.1n

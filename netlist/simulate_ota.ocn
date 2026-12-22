@@ -1,0 +1,59 @@
+; Cadence OCEAN Script for Automated Folded Cascode OTA Simulation
+; Usage: ocean -restore simulate_ota.ocn
+
+simulator( 'spectre )
+design( "folded_cascode_ota.scs" )
+resultsDir( "./simulation_results" )
+
+; 1. DC Operating Point Analysis
+analysis('dc ?saveOppoint t )
+desVar( "VDD" 1.8 )
+desVar( "CL" 0.5p )
+
+run()
+
+selectResults('dcOp)
+printf("\n=======================================================\n")
+printf("       CADENCE SPECTRE DC OPERATING POINT SUMMARY      \n")
+printf("=======================================================\n")
+printf("V(s12)     = %f V\n" v("s12"))
+printf("V(vx)      = %f V\n" v("vx"))
+printf("V(vy)      = %f V\n" v("vy"))
+printf("V(voutp)   = %f V\n" v("voutp"))
+printf("V(voutm)   = %f V\n" v("voutm"))
+printf("V(vcmfb)   = %f V\n" v("vcmfb"))
+printf("=======================================================\n")
+
+; 2. AC Analysis (1 Hz to 10 GHz)
+analysis('ac ?start "1" ?stop "10G" ?dec "40" )
+run()
+
+selectResults('ac)
+v_diff_out = v("voutp") - v("voutm")
+v_diff_in  = v("vinp") - v("vinm")
+gain_db    = db20(v_diff_out / v_diff_in)
+phase_deg  = phase(v_diff_out / v_diff_in)
+
+dc_gain_val = value(gain_db 10.0)
+ugbw_val    = cross(gain_db 0.0 1 "falling")
+pm_val      = 180.0 + value(phase_deg ugbw_val)
+
+printf("\n=======================================================\n")
+printf("             CADENCE SPECTRE AC GAIN & UGBW            \n")
+printf("=======================================================\n")
+printf("DC Voltage Gain      : %5.2f dB  (Spec: >= 40 dB)\n" dc_gain_val)
+printf("Unity Gain Bandwidth : %5.3f GHz (Spec: 1.0 GHz)\n" ugbw_val/1e9)
+printf("Phase Margin         : %5.2f deg\n" pm_val)
+printf("=======================================================\n")
+
+plot( gain_db ?expr '( "Differential Gain (dB)" ) )
+plot( phase_deg ?expr '( "Phase (deg)" ) )
+
+; 3. Transient Analysis (100 ns)
+analysis('tran ?stop "100n" ?errpreset "conservative" )
+run()
+
+selectResults('tran)
+plot( v("voutp") ?expr '( "Vout+ (V)" ) )
+plot( v("voutm") ?expr '( "Vout- (V)" ) )
+plot( (v("voutp") - v("voutm")) ?expr '( "Vout,diff (V)" ) )
